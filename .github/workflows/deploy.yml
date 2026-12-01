@@ -35,11 +35,13 @@ jobs:
 
           EXPECTED_KEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDSwFLAH5rcZmFPHmvFYJ/JPM6ME1tzv72mGOD8Z/Ces"
 
-          ACTUAL_KEY=$(awk 'NR==1 {print $2, $3}' ~/.ssh/known_hosts)
+          ACTUAL_KEY=$(awk '!/^#/ && NF >= 3 {print $2, $3; exit}' ~/.ssh/known_hosts)
+
+          echo "Memeriksa public key VPS..."
 
           if [ "$ACTUAL_KEY" != "$EXPECTED_KEY" ]; then
-            echo "ERROR: Public key VPS tidak cocok!"
-            exit 1
+              echo "ERROR: Public key VPS tidak cocok!"
+              exit 1
           fi
 
           echo "Public key VPS cocok."
