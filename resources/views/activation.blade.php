@@ -61,7 +61,7 @@
                     </div>
 
                     <h4 class="text-center fw-bold mb-2">
-                        Aktivasi Kalkulator HPP
+                        HPP License Server
                     </h4>
 
                     <p class="text-muted text-center mb-4">
