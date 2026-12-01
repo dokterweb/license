@@ -30,6 +30,12 @@ jobs:
 
           ssh-keyscan -t ed25519 -p "$VPS_PORT" "$VPS_HOST" > ~/.ssh/known_hosts
 
+          echo "=== FINGERPRINT DARI GITHUB ACTIONS ==="
+          ssh-keygen -lf ~/.ssh/known_hosts -E sha256
+
+          echo "=== EXPECTED FINGERPRINT ==="
+          echo "$EXPECTED_FINGERPRINT"
+
           ACTUAL_FINGERPRINT=$(ssh-keygen -lf ~/.ssh/known_hosts -E sha256 | awk 'NR==1 {print $2}')
 
           echo "Memeriksa fingerprint SSH VPS..."
