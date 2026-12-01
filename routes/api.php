@@ -36,6 +36,11 @@ Route::middleware('hpp.signature')
             'validateLicense'
         ]);
 
+        Route::post('/session', [
+            LicenseApiController::class,
+            'createSession'
+        ]);
+
         Route::post('/redeem-ticket', [
             LicenseApiController::class,
             'redeemActivationTicket'

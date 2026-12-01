@@ -14,6 +14,111 @@ use Throwable;
 
 class LicenseApiController extends Controller
 {
+
+    public function createSession(Request $request)
+    {
+        $validated = $request->validate([
+            'id_token' => ['required', 'string'],
+        ]);
+
+        // 1. Verifikasi identitas Google.
+        $google = $this->verifyGoogleToken($validated['id_token']);
+
+        if (!$google) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Google ID Token tidak valid.',
+            ], 401);
+        }
+
+        try {
+            // 2. Cari aktivasi berdasarkan identitas unik Google.
+            $activation = LicenseActivation::with([
+                'license.product'
+            ])
+                ->where('google_sub', $google['sub'])
+                ->first();
+
+            if (!$activation) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun Google belum memiliki lisensi.',
+                ], 403);
+            }
+
+            $license = $activation->license;
+
+            // 3. Periksa status aktivasi dan lisensi.
+            if (
+                $activation->status !== 'active' ||
+                !$license ||
+                $license->status !== 'active'
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Lisensi tidak aktif.',
+                ], 403);
+            }
+
+            // 4. Periksa masa berlaku.
+            if (
+                $license->expires_at &&
+                $license->expires_at->isPast()
+            ) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Lisensi sudah kedaluwarsa.',
+                ], 403);
+            }
+
+            // 5. Periksa status produk.
+            if (!$license->product || !$license->product->is_active) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Produk sedang tidak tersedia.',
+                ], 403);
+            }
+
+            // 6. Pastikan spreadsheet sudah terhubung.
+            if (!$activation->spreadsheet_id) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Spreadsheet belum terhubung. Silakan selesaikan aktivasi.',
+                ], 403);
+            }
+
+            // 7. Perbarui aktivitas terakhir.
+            $activation->update([
+                'google_email' => $google['email'],
+                'last_seen_at' => now(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Login berhasil.',
+                'buyer' => [
+                    'google_email' => $activation->google_email,
+                    'buyer_name' => $license->buyer_name,
+                ],
+                'license' => [
+                    'product' => $license->product->name,
+                    'status' => $license->status,
+                    'expires_at' => $license->expires_at,
+                ],
+                'spreadsheet_id' => $activation->spreadsheet_id,
+            ]);
+
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Terjadi kesalahan saat memeriksa sesi.',
+            ], 500);
+        }
+    }
+
+
     private function verifyGoogleToken(string $idToken): ?array
     {
         try {
