@@ -44,11 +44,4 @@ Route::middleware('hpp.signature')
         // Menyelesaikan aktivasi dan menyimpan Spreadsheet ID
         Route::post('/complete-activation', [LicenseApiController::class, 'completeActivation']);
         
-        Route::post('/test-post', function () {
-            return response()->json([
-                'success' => true,
-                'message' => 'POST request reached Laravel.',
-                'server_time' => now()->toDateTimeString(),
-            ]);
-        });
     });
