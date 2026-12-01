@@ -71,14 +71,16 @@ class LicenseController extends Controller
             $keyHash = $keyService->hash($plainKey);
         } while (License::where('license_hash', $keyHash)->exists());
 
-        $license = DB::transaction(function () use (
+       $license = DB::transaction(function () use (
             $validated,
             $keyHash,
+            $plainKey,
             $request
         ) {
             $license = License::create([
                 'product_id' => $validated['product_id'],
                 'license_hash' => $keyHash,
+                'license_key_encrypted' => $plainKey,
                 'buyer_name' => $validated['buyer_name'],
                 'buyer_email' => $validated['buyer_email'] ?? null,
                 'status' => 'active',

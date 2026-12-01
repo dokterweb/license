@@ -178,11 +178,30 @@
 
             const data = await result.json();
 
-            if (!result.ok || !data.success) {
-                throw new Error(
-                    data.message || 'Aktivasi gagal. Periksa License Key Anda.'
-                );
+            const googleEmail =
+                data.license?.google_email ||
+                data.google_email ||
+                '';
+
+            const productName =
+                data.license?.product?.name ||
+                data.license?.product ||
+                data.product?.name ||
+                'Kalkulator HPP';
+
+            if (!googleEmail) {
+                console.error('Respons aktivasi:', data);
             }
+
+            showMessage(
+                'Aktivasi berhasil! Akun Google: ' +
+                (googleEmail || 'Tidak ditemukan') +
+                '. Produk: ' +
+                productName,
+                'success'
+            );
+
+            licenseInput.disabled = true;
 
             showMessage(
                 'Aktivasi berhasil! Akun Google: ' +
