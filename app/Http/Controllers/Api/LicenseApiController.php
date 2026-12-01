@@ -198,21 +198,6 @@ class LicenseApiController extends Controller
                     'expires_at' => now()->addMinutes(10),
                 ]);
                 
-                $activation->tickets()
-                    ->whereNull('consumed_at')
-                    ->whereNull('revoked_at')
-                    ->update([
-                        'revoked_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                
-                // Buat tiket baru yang berlaku 10 menit.
-                $plainTicket = bin2hex(random_bytes(32));
-                
-                $ticket = $activation->tickets()->create([
-                    'token_hash' => hash('sha256', $plainTicket),
-                    'expires_at' => now()->addMinutes(10),
-                ]);
 
                return [
                     'status' => 200,
