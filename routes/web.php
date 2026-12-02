@@ -45,3 +45,11 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
 Route::get('/activate', function () {
     return view('activation');
 })->name('activation');
+
+Route::prefix('buyer')->name('buyer.')->group(function () {
+    Route::get('/google-login', [AuthController::class, 'showBuyerLogin'])
+        ->name('google-login');
+
+    Route::post('/google-callback', [AuthController::class, 'buyerGoogleCallback'])
+        ->name('google-callback');
+});

@@ -47,4 +47,18 @@ class AuthController extends Controller
 
         return redirect()->route('login');
     }
+
+    public function showBuyerLogin()
+    {
+        return view('auth.buyer-login');
+    }
+
+   /*  public function buyerGoogleCallback(Request $request)
+    {
+        $validated = $request->validate([
+            'id_token' => ['required', 'string'],
+        ]);
+
+        // Verifikasi ID Token Google akan ditambahkan di tahap berikutnya.
+    } */
 }
