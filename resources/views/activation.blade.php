@@ -44,6 +44,10 @@
             justify-content: center;
             min-height: 42px;
         }
+
+        #activationFrame {
+            display: none;
+        }
     </style>
 </head>
 
@@ -84,10 +88,6 @@
                             autocomplete="off"
                             maxlength="100"
                         >
-
-                        <small class="text-muted">
-                            Masukkan License Key yang diberikan oleh admin.
-                        </small>
                     </div>
 
                     <div class="mb-3">
@@ -100,10 +100,15 @@
 
                     <div id="loading" class="text-center mt-3" style="display:none">
                         <div class="spinner-border spinner-border-sm text-primary"></div>
-                        <span class="ms-2 text-muted">
+                        <span id="loadingText" class="ms-2 text-muted">
                             Memproses aktivasi...
                         </span>
                     </div>
+
+                    <iframe
+                        id="activationFrame"
+                        name="activationFrame">
+                    </iframe>
 
                     <hr class="my-4">
 
@@ -124,13 +129,21 @@
 </div>
 
 <script>
-    const GOOGLE_CLIENT_ID = '191041023608-ulkqtn51ja4948sivgc3b904902itspc.apps.googleusercontent.com';
+    const GOOGLE_CLIENT_ID =
+        '191041023608-ulkqtn51ja4948sivgc3b904902itspc.apps.googleusercontent.com';
 
     const ACTIVATE_URL = '/api/license/activate';
+
+    const APPS_SCRIPT_URL =
+        'https://script.google.com/macros/s/AKfycby4gvgDf9pvqLbFzTuTw5RBwFnRiAq93O-U2_xctYl31f7v00JYNyfGogaWq3drsUc5xQ/exec';
 
     const licenseInput = document.getElementById('licenseKey');
     const messageBox = document.getElementById('message');
     const loadingBox = document.getElementById('loading');
+    const loadingText = document.getElementById('loadingText');
+    const activationFrame = document.getElementById('activationFrame');
+
+    let activationInProgress = false;
 
     function showMessage(message, type = 'danger') {
         messageBox.className = 'alert alert-' + type;
@@ -142,11 +155,94 @@
         messageBox.style.display = 'none';
     }
 
-    function setLoading(status) {
+    function setLoading(status, text = 'Memproses aktivasi...') {
         loadingBox.style.display = status ? 'block' : 'none';
+        loadingText.textContent = text;
     }
 
+    /**
+     * Menerima hasil pembuatan Spreadsheet dari Apps Script.
+     */
+    window.addEventListener('message', function(event) {
+
+        if (event.source !== activationFrame.contentWindow) {
+            return;
+        }
+
+        // Apps Script menggunakan origin googleusercontent.com.
+        if (!event.origin.endsWith('.script.googleusercontent.com')) {
+            return;
+        }
+
+        const data = event.data;
+
+        if (!data || data.type !== 'HPP_ACTIVATION_COMPLETE') {
+            return;
+        }
+
+        activationInProgress = false;
+        setLoading(false);
+
+        if (!data.success) {
+            showMessage(
+                data.message || 'Gagal menyelesaikan aktivasi Spreadsheet.',
+                'danger'
+            );
+            return;
+        }
+
+        licenseInput.disabled = true;
+
+        showMessage(
+            'Aktivasi berhasil diselesaikan! Spreadsheet pembeli sudah dibuat dan terhubung dengan lisensi.',
+            'success'
+        );
+    });
+
+    /**
+     * Mengirim activation ticket ke Google Apps Script.
+     */
+    function sendTicketToAppsScript(ticket) {
+
+        if (!ticket || ticket.length !== 64) {
+            throw new Error('Activation ticket tidak valid.');
+        }
+
+        const form = document.createElement('form');
+
+        form.method = 'POST';
+        form.action = APPS_SCRIPT_URL;
+        form.target = 'activationFrame';
+        form.style.display = 'none';
+
+        const ticketInput = document.createElement('input');
+
+        ticketInput.type = 'hidden';
+        ticketInput.name = 'ticket';
+        ticketInput.value = ticket;
+
+        form.appendChild(ticketInput);
+        document.body.appendChild(form);
+
+        form.submit();
+
+        form.remove();
+
+        setLoading(
+            true,
+            'Membuat Spreadsheet khusus untuk pembeli...'
+        );
+    }
+
+    /**
+     * Login Google dan aktivasi License Key.
+     */
     async function handleGoogleLogin(response) {
+
+        if (activationInProgress) {
+            return;
+        }
+
         hideMessage();
 
         const licenseKey = licenseInput.value.trim();
@@ -156,14 +252,17 @@
             return;
         }
 
-        if (!response.credential) {
-            showMessage('Google tidak memberikan ID Token. Silakan coba lagi.');
+        if (!response || !response.credential) {
+            showMessage('Google tidak memberikan ID Token.');
             return;
         }
 
-        setLoading(true);
+        activationInProgress = true;
+
+        setLoading(true, 'Memverifikasi lisensi...');
 
         try {
+
             const result = await fetch(ACTIVATE_URL, {
                 method: 'POST',
                 headers: {
@@ -178,51 +277,41 @@
 
             const data = await result.json();
 
-            const googleEmail =
-                data.license?.google_email ||
-                data.google_email ||
-                '';
-
-            const productName =
-                data.license?.product?.name ||
-                data.license?.product ||
-                data.product?.name ||
-                'Kalkulator HPP';
-
-            if (!googleEmail) {
-                console.error('Respons aktivasi:', data);
+            if (!result.ok || !data.success) {
+                throw new Error(
+                    data.message || 'Aktivasi lisensi gagal.'
+                );
             }
 
-            showMessage(
-                'Aktivasi berhasil! Akun Google: ' +
-                (googleEmail || 'Tidak ditemukan') +
-                '. Produk: ' +
-                productName,
-                'success'
-            );
+            if (!data.activation_ticket) {
+                throw new Error(
+                    'Server tidak memberikan activation ticket.'
+                );
+            }
 
-            licenseInput.disabled = true;
-
-            showMessage(
-                'Aktivasi berhasil! Akun Google: ' +
-                (data.google_email || '') +
-                '. Produk: ' +
-                (data.product?.name || 'Kalkulator HPP'),
-                'success'
-            );
-
-            licenseInput.disabled = true;
+            // Kirim ticket ke Apps Script.
+            sendTicketToAppsScript(data.activation_ticket);
 
         } catch (error) {
-            showMessage(error.message || 'Terjadi kesalahan saat aktivasi.');
-        } finally {
+
+            activationInProgress = false;
             setLoading(false);
+
+            showMessage(
+                error.message || 'Terjadi kesalahan saat aktivasi.'
+            );
         }
     }
 
-    window.onload = function () {
+    /**
+     * Inisialisasi Google Identity Services.
+     */
+    window.onload = function() {
+
         if (!window.google || !google.accounts || !google.accounts.id) {
-            showMessage('Google Sign-In belum berhasil dimuat. Periksa koneksi internet.');
+            showMessage(
+                'Google Sign-In belum berhasil dimuat. Periksa koneksi internet.'
+            );
             return;
         }
 
