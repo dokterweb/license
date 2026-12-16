@@ -74,7 +74,20 @@
                     </p>
 
                     <div id="message" class="alert" role="alert"></div>
+                    <div id="successAction" class="text-center mb-4" style="display:none">
+                        <p class="text-success mb-3">
+                            Lisensi dan Spreadsheet berhasil dihubungkan.
+                        </p>
 
+                        <a
+                            href="https://script.google.com/macros/s/AKfycby4gvgDf9pvqLbFzTuTw5RBwFnRiAq93O-U2_xctYl31f7v00JYNyfGogaWq3drsUc5xQ/exec"
+                            id="openHppButton"
+                            class="btn btn-primary btn-lg w-100"
+                            target="_blank"
+                            rel="noopener">
+                            Buka Kalkulator HPP
+                        </a>
+                    </div>
                     <div class="mb-3">
                         <label for="licenseKey" class="form-label fw-semibold">
                             License Key
@@ -137,6 +150,8 @@
     const APPS_SCRIPT_URL =
         'https://script.google.com/macros/s/AKfycby4gvgDf9pvqLbFzTuTw5RBwFnRiAq93O-U2_xctYl31f7v00JYNyfGogaWq3drsUc5xQ/exec';
 
+    const HPP_APP_URL = APPS_SCRIPT_URL;
+    
     const licenseInput = document.getElementById('licenseKey');
     const messageBox = document.getElementById('message');
     const loadingBox = document.getElementById('loading');
@@ -191,12 +206,14 @@
             return;
         }
 
-        licenseInput.disabled = true;
+       licenseInput.disabled = true;
 
         showMessage(
-            'Aktivasi berhasil diselesaikan! Spreadsheet pembeli sudah dibuat dan terhubung dengan lisensi.',
+            'Aktivasi berhasil! Akun Google dan Spreadsheet Anda sudah terhubung.',
             'success'
         );
+
+        document.getElementById('successAction').style.display = 'block';
     });
 
     /**
