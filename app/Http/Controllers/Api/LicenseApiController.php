@@ -737,4 +737,55 @@ class LicenseApiController extends Controller
             'server_time' => now()->toDateTimeString(),
         ]);
     }
+
+
+    public function checkActivationStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'ticket' => ['required', 'string', 'size:64'],
+        ]);
+
+        $ticketHash = hash('sha256', $validated['ticket']);
+
+        $ticket = LicenseActivationTicket::with('activation')
+            ->where('token_hash', $ticketHash)
+            ->first();
+
+        if (!$ticket) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tiket aktivasi tidak ditemukan.',
+            ], 404);
+        }
+
+        if ($ticket->revoked_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tiket aktivasi sudah dibatalkan.',
+            ], 403);
+        }
+
+        if ($ticket->consumed_at && $ticket->activation?->spreadsheet_id) {
+            return response()->json([
+                'success' => true,
+                'completed' => true,
+                'message' => 'Aktivasi berhasil diselesaikan.',
+            ]);
+        }
+
+        if ($ticket->expires_at->isPast()) {
+            return response()->json([
+                'success' => false,
+                'completed' => false,
+                'message' => 'Tiket aktivasi sudah kedaluwarsa.',
+            ], 403);
+        }
+
+        return response()->json([
+            'success' => true,
+            'completed' => false,
+            'message' => 'Spreadsheet sedang diproses.',
+        ]);
+    }
+
 }

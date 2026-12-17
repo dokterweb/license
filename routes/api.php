@@ -15,7 +15,10 @@ Route::post('/license/activate', [
     'activate'
 ])->middleware('throttle:5,1');
 
-
+Route::post('/license/activation-status', [
+    LicenseApiController::class,
+    'checkActivationStatus'
+])->middleware('throttle:30,1');
 /*
 |--------------------------------------------------------------------------
 | Internal Apps Script API
@@ -48,5 +51,6 @@ Route::middleware('hpp.signature')
         
         // Menyelesaikan aktivasi dan menyimpan Spreadsheet ID
         Route::post('/complete-activation', [LicenseApiController::class, 'completeActivation']);
+        
         
     });

@@ -175,50 +175,80 @@
         loadingText.textContent = text;
     }
 
+    
     /**
-     * Menerima hasil pembuatan Spreadsheet dari Apps Script.
-     */
-    window.addEventListener('message', function(event) {
+    * Memeriksa status aktivasi melalui Laravel.
+    */
+    async function pollActivationStatus(ticket) {
 
-        if (event.source !== activationFrame.contentWindow) {
-            return;
-        }
+        const maxAttempts = 300;
+        const interval = 2000;
 
-        // Apps Script menggunakan origin googleusercontent.com.
-        if (!event.origin.endsWith('.script.googleusercontent.com')) {
-            return;
-        }
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
 
-        const data = event.data;
+            await new Promise(resolve => setTimeout(resolve, interval));
 
-        if (!data || data.type !== 'HPP_ACTIVATION_COMPLETE') {
-            return;
+            try {
+
+                const response = await fetch('/api/license/activation-status', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ ticket: ticket })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.completed) {
+
+                    activationInProgress = false;
+                    setLoading(false);
+
+                    licenseInput.disabled = true;
+
+                    showMessage(
+                        'Aktivasi berhasil! Akun Google dan Spreadsheet Anda sudah terhubung.',
+                        'success'
+                    );
+
+                    document.getElementById('successAction').style.display = 'block';
+
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.message || 'Pemeriksaan status aktivasi gagal.'
+                    );
+                }
+
+            } catch (error) {
+
+                activationInProgress = false;
+                setLoading(false);
+
+                showMessage(
+                    error.message || 'Gagal memeriksa status aktivasi.'
+                );
+
+                return;
+            }
         }
 
         activationInProgress = false;
         setLoading(false);
 
-        if (!data.success) {
-            showMessage(
-                data.message || 'Gagal menyelesaikan aktivasi Spreadsheet.',
-                'danger'
-            );
-            return;
-        }
-
-       licenseInput.disabled = true;
-
         showMessage(
-            'Aktivasi berhasil! Akun Google dan Spreadsheet Anda sudah terhubung.',
-            'success'
+            'Waktu tunggu aktivasi habis. Silakan periksa status lisensi sebelum mencoba kembali.'
         );
-
-        document.getElementById('successAction').style.display = 'block';
-    });
+    }
 
     /**
      * Mengirim activation ticket ke Google Apps Script.
      */
+    
     function sendTicketToAppsScript(ticket) {
 
         if (!ticket || ticket.length !== 64) {
@@ -242,14 +272,17 @@
         document.body.appendChild(form);
 
         form.submit();
-
         form.remove();
 
         setLoading(
             true,
             'Membuat Spreadsheet khusus untuk pembeli...'
         );
+
+        // Periksa status langsung ke Laravel.
+        pollActivationStatus(ticket);
     }
+
 
     /**
      * Login Google dan aktivasi License Key.
