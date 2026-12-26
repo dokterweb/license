@@ -9,7 +9,7 @@
     <div>
         <h4 class="fw-bold mb-1">Manajemen Lisensi</h4>
         <p class="text-muted mb-0">
-            Kelola License Key pelanggan Kalkulator HPP.
+            Kelola License Key pelanggan.
         </p>
     </div>
 
@@ -46,44 +46,74 @@
 
                 <tbody>
                     @forelse($licenses as $license)
+
+                        @php
+                            $isPosKue = $license->product?->code === 'POS_KUE';
+
+                            $isActivated = $isPosKue
+                                ? $license->posKueDevices->isNotEmpty()
+                                : $license->activation !== null;
+
+                            $activeDevice = $isPosKue
+                                ? $license->posKueDevices->first()
+                                : null;
+                        @endphp
+
                         <tr>
                             <td>
                                 {{ $licenses->firstItem() + $loop->index }}
                             </td>
 
                             <td>
-                               <a href="{{ route('admin.licenses.show', $license) }}"
-                                class="text-decoration-none fw-bold">
+                                <a href="{{ route('admin.licenses.show', $license) }}"
+                                   class="text-decoration-none fw-bold">
                                     {{ $license->buyer_name }}
                                 </a>
-                                <small class="text-muted">
+
+                                <small class="text-muted d-block">
                                     {{ $license->buyer_email ?? '-' }}
                                 </small>
                             </td>
 
                             <td>
-                                {{ $license->product->name }}
+                                {{ $license->product?->name ?? '-' }}
                             </td>
 
                             <td>
-                                {{ $license->activation?->google_email ?? '-' }}
-                            </td>
-
-                            <td>
-                                @if($license->status === 'active')
-                                    <span class="badge bg-success">Aktif</span>
-                                @elseif($license->status === 'suspended')
-                                    <span class="badge bg-warning text-dark">Ditangguhkan</span>
+                                @if($isPosKue)
+                                    -
                                 @else
-                                    <span class="badge bg-danger">Dicabut</span>
+                                    {{ $license->activation?->google_email ?? '-' }}
                                 @endif
                             </td>
 
                             <td>
-                                @if($license->activation)
+                                @if($license->status === 'active')
+                                    <span class="badge bg-success">
+                                        Aktif
+                                    </span>
+                                @elseif($license->status === 'suspended')
+                                    <span class="badge bg-warning text-dark">
+                                        Ditangguhkan
+                                    </span>
+                                @else
+                                    <span class="badge bg-danger">
+                                        Dicabut
+                                    </span>
+                                @endif
+                            </td>
+
+                            <td>
+                                @if($isActivated)
                                     <span class="badge bg-primary">
                                         Sudah Aktivasi
                                     </span>
+
+                                    @if($isPosKue && $activeDevice)
+                                        <small class="text-muted d-block mt-1">
+                                            {{ $activeDevice->device_name ?? $activeDevice->device_uuid }}
+                                        </small>
+                                    @endif
                                 @else
                                     <span class="badge bg-secondary">
                                         Belum Aktivasi
@@ -95,9 +125,11 @@
                                 {{ $license->created_at->format('d/m/Y') }}
                             </td>
                         </tr>
+
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center py-4 text-muted">
+                            <td colspan="7"
+                                class="text-center py-4 text-muted">
                                 Belum ada lisensi.
                             </td>
                         </tr>

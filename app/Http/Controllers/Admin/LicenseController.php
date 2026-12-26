@@ -15,17 +15,23 @@ class LicenseController extends Controller
     /**
      * Daftar lisensi.
      */
+    
     public function index()
     {
         $licenses = License::with([
             'product',
             'activation',
+            'posKueDevices' => function ($query) {
+                $query->where('status', 'active')
+                    ->latest('activated_at');
+            },
         ])
             ->latest()
             ->paginate(10);
 
         return view('admin.licenses.index', compact('licenses'));
     }
+
 
     /**
      * Form tambah lisensi.
