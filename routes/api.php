@@ -1,7 +1,8 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\LicenseApiController;
+use App\Http\Controllers\Api\PosKueLicenseApiController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -53,4 +54,21 @@ Route::middleware('hpp.signature')
         Route::post('/complete-activation', [LicenseApiController::class, 'completeActivation']);
         
         
+    });
+
+/*
+|--------------------------------------------------------------------------
+| Flutter POS Kue License API
+|--------------------------------------------------------------------------
+*/
+
+Route::prefix('pos-kue/license')
+    ->controller(PosKueLicenseApiController::class)
+    ->group(function () {
+
+        Route::post('/activate', 'activate')
+            ->middleware('throttle:5,1');
+
+        Route::post('/validate', 'validateLicense')
+            ->middleware('throttle:30,1');
     });

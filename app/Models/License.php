@@ -44,4 +44,16 @@ class License extends Model
     {
         return $this->hasMany(LicenseLog::class);
     }
+
+
+    public function posKueDevices(): HasMany
+    {
+        return $this->hasMany(PosKueLicenseDevice::class);
+    }
+
+    public function posKueEvents(): HasMany
+    {
+        return $this->hasMany(PosKueLicenseEvent::class);
+    }
+
 }
