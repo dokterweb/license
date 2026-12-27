@@ -138,6 +138,99 @@
             </div>
         </div>
 
+        @if($license->product?->code === 'POS_KUE')
+            <div class="card mt-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <strong>
+                        <i class="fa fa-mobile-alt me-1"></i>
+                        Perangkat POS Kue
+                    </strong>
+
+                    @if($license->status === 'active' &&
+                        $license->posKueDevices->contains('status', 'active'))
+
+                        <form method="POST"
+                            action="{{ route('admin.licenses.reset-device', $license) }}"
+                            onsubmit="return confirm('Reset perangkat aktif? Pembeli harus mengaktifkan kembali lisensi pada perangkat baru.')">
+                            @csrf
+                            @method('PATCH')
+
+                            <button type="submit" class="btn btn-warning btn-sm">
+                                <i class="fa fa-sync me-1"></i>
+                                Reset Perangkat
+                            </button>
+                        </form>
+                    @endif
+                </div>
+
+                <div class="card-body">
+                    @forelse($license->posKueDevices as $device)
+                        <div class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 class="fw-bold mb-1">
+                                        {{ $device->device_name ?: 'Perangkat Android' }}
+                                    </h6>
+
+                                    <small class="text-muted">
+                                        UUID: {{ $device->device_uuid }}
+                                    </small>
+                                </div>
+
+                                @if($device->status === 'active')
+                                    <span class="badge bg-success">Active</span>
+                                @elseif($device->status === 'replaced')
+                                    <span class="badge bg-secondary">Replaced</span>
+                                @else
+                                    <span class="badge bg-danger">Revoked</span>
+                                @endif
+                            </div>
+
+                            <hr>
+
+                            <div class="row">
+                                <div class="col-md-6 mb-2">
+                                    <small class="text-muted d-block">
+                                        Tanggal Aktivasi
+                                    </small>
+                                    {{ $device->activated_at?->format('d/m/Y H:i') ?? '-' }}
+                                </div>
+
+                                <div class="col-md-6 mb-2">
+                                    <small class="text-muted d-block">
+                                        Validasi Terakhir
+                                    </small>
+                                    {{ $device->last_validated_at?->format('d/m/Y H:i') ?? '-' }}
+                                </div>
+
+                                <div class="col-md-6 mb-2">
+                                    <small class="text-muted d-block">
+                                        Offline Berlaku Sampai
+                                    </small>
+                                    {{ $device->offline_valid_until?->format('d/m/Y H:i') ?? '-' }}
+                                </div>
+
+                                <div class="col-md-6 mb-2">
+                                    <small class="text-muted d-block">
+                                        Versi Aplikasi
+                                    </small>
+                                    {{ $device->app_version ?: '-' }}
+                                </div>
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-center text-muted py-4">
+                            <i class="fa fa-mobile-alt fa-3x mb-3"></i>
+                            <p class="mb-0">
+                                Belum ada perangkat POS Kue yang terdaftar.
+                            </p>
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        @endif
+
+
         <div class="card mt-4">
             <div class="card-header">
                 <strong>Pengelolaan Lisensi</strong>
@@ -338,6 +431,69 @@ function copyLicenseKey() {
             </div>
         </div>
     </div>
+
+    @if($license->product?->code === 'POS_KUE')
+        <div class="card mt-4">
+            <div class="card-header">
+                <strong>
+                    <i class="fa fa-history me-1"></i>
+                    Riwayat Aktivitas POS Kue
+                </strong>
+            </div>
+
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle">
+                        <thead>
+                            <tr>
+                                <th>Tanggal</th>
+                                <th>Perangkat</th>
+                                <th>Aktivitas</th>
+                                <th>Deskripsi</th>
+                                <th>IP Address</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            @forelse($license->posKueEvents as $event)
+                                <tr>
+                                    <td>
+                                        {{ $event->created_at?->format('d/m/Y H:i') ?? '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ $event->device?->device_name ?? '-' }}
+                                    </td>
+
+                                    <td>
+                                        <span class="badge bg-info text-dark">
+                                            {{ ucfirst($event->event) }}
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        {{ $event->description ?: '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ $event->ip_address ?: '-' }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="5"
+                                        class="text-center text-muted">
+                                        Belum ada riwayat aktivitas POS Kue.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
 
 </div>
 

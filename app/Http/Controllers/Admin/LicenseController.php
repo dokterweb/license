@@ -9,6 +9,7 @@ use App\Models\LicenseLog;
 use App\Services\LicenseKeyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use App\Models\PosKueLicenseDevice;
 
 class LicenseController extends Controller
 {
@@ -129,6 +130,7 @@ class LicenseController extends Controller
         ));
     }
 
+
     public function show(License $license)
     {
         $license->load([
@@ -137,10 +139,17 @@ class LicenseController extends Controller
             'logs' => function ($query) {
                 $query->latest();
             },
+            'posKueDevices' => function ($query) {
+                $query->latest('activated_at');
+            },
+            'posKueEvents' => function ($query) {
+                $query->latest();
+            },
         ]);
 
         return view('admin.licenses.show', compact('license'));
     }
+
 
     public function suspend(License $license)
     {
@@ -215,5 +224,87 @@ class LicenseController extends Controller
 
         return back()->with('success', 'Lisensi berhasil dicabut secara permanen.');
     }
+
+
+    /**
+     * Reset perangkat POS Kue oleh admin.
+     *
+     * Perangkat aktif sebelumnya akan diubah menjadi replaced.
+     * Riwayat perangkat tetap dipertahankan.
+     */
+    public function resetDevice(License $license)
+    {
+        // Pastikan lisensi ini memang milik produk POS_KUE.
+        if ($license->product?->code !== 'POS_KUE') {
+            return back()->with(
+                'error',
+                'Reset perangkat hanya berlaku untuk lisensi POS Kue.'
+            );
+        }
+
+        if ($license->status !== 'active') {
+            return back()->with(
+                'error',
+                'Lisensi harus berstatus aktif untuk reset perangkat.'
+            );
+        }
+
+        $resetCount = DB::transaction(function () use ($license) {
+            $lockedLicense = License::whereKey($license->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedLicense->status !== 'active') {
+                throw new \RuntimeException(
+                    'Lisensi tidak lagi berstatus aktif.'
+                );
+            }
+
+            $devices = PosKueLicenseDevice::where(
+                'license_id',
+                $lockedLicense->id
+            )
+                ->where('status', 'active')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($devices as $device) {
+                $device->update([
+                    'status' => 'replaced',
+                ]);
+
+                $device->events()->create([
+                    'license_id' => $lockedLicense->id,
+                    'event' => 'replaced',
+                    'description' =>
+                        'Perangkat diganti melalui dashboard admin.',
+                    'ip_address' => request()->ip(),
+                ]);
+            }
+
+            $lockedLicense->logs()->create([
+                'event' => 'device_reset',
+                'description' =>
+                    'Admin melakukan reset perangkat POS Kue. ' .
+                    $devices->count() . ' perangkat dinonaktifkan.',
+                'ip_address' => request()->ip(),
+            ]);
+
+            return $devices->count();
+        });
+
+        if ($resetCount === 0) {
+            return back()->with(
+                'error',
+                'Tidak ditemukan perangkat aktif yang perlu di-reset.'
+            );
+        }
+
+        return back()->with(
+            'success',
+            'Perangkat berhasil di-reset. Pembeli dapat melakukan aktivasi pada perangkat baru.'
+        );
+    }
+
 
 }

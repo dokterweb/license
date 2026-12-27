@@ -32,14 +32,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::post('/licenses', [LicenseController::class, 'store'])->name('licenses.store');
     Route::get('/licenses/{license}/generated', [LicenseController::class,'showGeneratedKey'])->name('licenses.show-key');
     Route::get('/licenses/{license}', [LicenseController::class, 'show'])->name('licenses.show');
-    Route::patch('/licenses/{license}/suspend', [LicenseController::class, 'suspend'])
-        ->name('licenses.suspend');
-
-    Route::patch('/licenses/{license}/reactivate', [LicenseController::class, 'reactivate'])
-        ->name('licenses.reactivate');
-
-    Route::patch('/licenses/{license}/revoke', [LicenseController::class, 'revoke'])
-        ->name('licenses.revoke');
+    Route::patch('/licenses/{license}/suspend', [LicenseController::class, 'suspend'])->name('licenses.suspend');
+    Route::patch('/licenses/{license}/reactivate', [LicenseController::class, 'reactivate'])->name('licenses.reactivate');
+    Route::patch('/licenses/{license}/revoke', [LicenseController::class, 'revoke'])->name('licenses.revoke');
+    Route::patch('/licenses/{license}/reset-device',[LicenseController::class, 'resetDevice'])->name('licenses.reset-device');
 });
 
 Route::get('/activate', function () {
