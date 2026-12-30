@@ -36,6 +36,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::patch('/licenses/{license}/reactivate', [LicenseController::class, 'reactivate'])->name('licenses.reactivate');
     Route::patch('/licenses/{license}/revoke', [LicenseController::class, 'revoke'])->name('licenses.revoke');
     Route::patch('/licenses/{license}/reset-device',[LicenseController::class, 'resetDevice'])->name('licenses.reset-device');
+    Route::patch('/licenses/{license}/devices/{device}/release',[LicenseController::class, 'releaseDevice'])->name('licenses.release-device');
 });
 
 Route::get('/activate', function () {

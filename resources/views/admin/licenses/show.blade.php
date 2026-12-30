@@ -181,6 +181,8 @@
                                     <span class="badge bg-success">Active</span>
                                 @elseif($device->status === 'replaced')
                                     <span class="badge bg-secondary">Replaced</span>
+                                @elseif($device->status === 'released')
+                                    <span class="badge bg-info text-dark">Released</span>
                                 @else
                                     <span class="badge bg-danger">Revoked</span>
                                 @endif
@@ -217,6 +219,32 @@
                                     {{ $device->app_version ?: '-' }}
                                 </div>
                             </div>
+
+                            @if($device->status === 'replaced')
+                                <hr>
+                                <form
+                                    method="POST"
+                                    action="{{ route('admin.licenses.release-device', [
+                                        'license' => $license->id,
+                                        'device' => $device->id,
+                                    ]) }}"
+                                    onsubmit="return confirm('Lepaskan perangkat ini? Setelah dilepaskan, perangkat dapat diaktifkan pada lisensi lain.');"
+                                >
+                                    @csrf
+                                    @method('PATCH')
+
+                                    <button type="submit" class="btn btn-outline-warning btn-sm">
+                                        <i class="fa fa-unlock me-1"></i>
+                                        Release Device
+                                    </button>
+                                </form>
+                            @elseif($device->status === 'released')
+                                <hr>
+                                <small class="text-info">
+                                    <i class="fa fa-info-circle me-1"></i>
+                                    Perangkat sudah dilepaskan dan dapat digunakan pada lisensi lain.
+                                </small>
+                            @endif
                         </div>
                     @empty
                         <div class="text-center text-muted py-4">

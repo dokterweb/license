@@ -199,30 +199,69 @@ class LicenseController extends Controller
 
     public function revoke(License $license)
     {
-        if ($license->status === 'revoked') {
-            return back()->with('error', 'Lisensi sudah dicabut.');
-        }
+        $revoked = DB::transaction(function () use ($license) {
+            // Kunci data lisensi agar tidak diproses bersamaan.
+            $lockedLicense = License::with(['product', 'activation'])
+                ->whereKey($license->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        DB::transaction(function () use ($license) {
-            $license->update([
+            if ($lockedLicense->status === 'revoked') {
+                return false;
+            }
+
+            // Cabut lisensi.
+            $lockedLicense->update([
                 'status' => 'revoked',
             ]);
 
             // Nonaktifkan ikatan aktivasi Google jika sudah ada.
-            if ($license->activation) {
-                $license->activation->update([
+            if ($lockedLicense->activation) {
+                $lockedLicense->activation->update([
                     'status' => 'deactivated',
                 ]);
             }
 
-            $license->logs()->create([
+            // Penanganan khusus lisensi POS Kue.
+            if ($lockedLicense->product?->code === 'POS_KUE') {
+                $devices = $lockedLicense->posKueDevices()
+                    ->where('status', 'active')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($devices as $device) {
+                    $device->update([
+                        'status' => 'revoked',
+                    ]);
+
+                    // Catat riwayat pencabutan perangkat.
+                    $device->events()->create([
+                        'license_id' => $lockedLicense->id,
+                        'event' => 'revoked',
+                        'description' => 'Perangkat dinonaktifkan karena lisensi dicabut secara permanen oleh admin.',
+                        'ip_address' => request()->ip(),
+                    ]);
+                }
+            }
+
+            // Catat riwayat lisensi.
+            $lockedLicense->logs()->create([
                 'event' => 'revoked',
                 'description' => 'Lisensi dicabut secara permanen oleh admin.',
                 'ip_address' => request()->ip(),
             ]);
+
+            return true;
         });
 
-        return back()->with('success', 'Lisensi berhasil dicabut secara permanen.');
+        if (!$revoked) {
+            return back()->with('error', 'Lisensi sudah dicabut.');
+        }
+
+        return back()->with(
+            'success',
+            'Lisensi berhasil dicabut secara permanen.'
+        );
     }
 
 
@@ -306,5 +345,72 @@ class LicenseController extends Controller
         );
     }
 
+    /**
+     * Lepaskan perangkat POS Kue yang sudah berstatus replaced.
+     * Perangkat dapat digunakan pada lisensi lain setelah dilepaskan.
+     */
+    public function releaseDevice(License $license, PosKueLicenseDevice $device)
+    {
+        if ($license->product?->code !== 'POS_KUE') {
+            return back()->with(
+                'error',
+                'Release Device hanya berlaku untuk lisensi POS Kue.'
+            );
+        }
+
+        $released = DB::transaction(function () use ($license, $device) {
+            // Kunci lisensi sumber.
+            $lockedLicense = License::whereKey($license->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            // Kunci perangkat dan pastikan milik lisensi ini.
+            $lockedDevice = PosKueLicenseDevice::whereKey($device->id)
+                ->where('license_id', $lockedLicense->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($lockedDevice->status !== 'replaced') {
+                return false;
+            }
+
+            $lockedDevice->update([
+                'status' => 'released',
+            ]);
+
+            // Simpan event pada lisensi asal.
+            $lockedDevice->events()->create([
+                'license_id' => $lockedLicense->id,
+                'event' => 'released',
+                'description' =>
+                    'Perangkat dilepaskan oleh admin dan diizinkan untuk digunakan pada lisensi lain.',
+                'ip_address' => request()->ip(),
+            ]);
+
+            // Simpan juga riwayat pada log lisensi.
+            $lockedLicense->logs()->create([
+                'event' => 'device_released',
+                'description' =>
+                    'Admin melepaskan perangkat ' .
+                    $lockedDevice->device_name .
+                    ' (' . $lockedDevice->device_uuid . ').',
+                'ip_address' => request()->ip(),
+            ]);
+
+            return true;
+        });
+
+        if (!$released) {
+            return back()->with(
+                'error',
+                'Perangkat tidak dapat dilepaskan. Pastikan status perangkat adalah replaced.'
+            );
+        }
+
+        return back()->with(
+            'success',
+            'Perangkat berhasil dilepaskan. Sekarang perangkat dapat digunakan pada lisensi lain.'
+        );
+    }
 
 }

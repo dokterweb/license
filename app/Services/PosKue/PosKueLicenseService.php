@@ -88,25 +88,31 @@ class PosKueLicenseService
                         'Lisensi sudah kedaluwarsa.'
                     );
                 }
-
-                // Pastikan UUID belum terikat pada lisensi lain.
+                
+                // Cari UUID perangkat yang sudah pernah terdaftar.
                 $existingDevice = PosKueLicenseDevice::where(
                     'device_uuid',
                     $deviceUuid
                 )->lockForUpdate()->first();
 
+                // UUID yang terikat pada lisensi lain hanya boleh
+                // dipindahkan jika statusnya sudah released.
                 if (
                     $existingDevice &&
-                    $existingDevice->license_id !== $license->id
+                    (int) $existingDevice->license_id !== (int) $license->id &&
+                    $existingDevice->status !== 'released'
                 ) {
                     return $this->error(
                         409,
-                        'Perangkat sudah terdaftar pada lisensi lain.'
+                        'Perangkat masih terikat pada lisensi lain. Hubungi admin.'
                     );
                 }
 
+                // Perangkat pada lisensi yang sama harus aktif.
+                // Status replaced dan revoked tidak boleh aktivasi ulang.
                 if (
                     $existingDevice &&
+                    (int) $existingDevice->license_id === (int) $license->id &&
                     $existingDevice->status !== 'active'
                 ) {
                     return $this->error(
@@ -114,6 +120,7 @@ class PosKueLicenseService
                         'Perangkat sudah dinonaktifkan. Hubungi admin.'
                     );
                 }
+
 
                 // Periksa apakah lisensi sudah digunakan perangkat lain.
                 $activeDevice = PosKueLicenseDevice::where(
@@ -142,6 +149,16 @@ class PosKueLicenseService
 
                 if ($existingDevice) {
                     $device = $existingDevice;
+
+                    // Jika sudah released, pindahkan ke lisensi baru.
+                    if (
+                        (int) $device->license_id !== (int) $license->id &&
+                        $device->status === 'released'
+                    ) {
+                        $device->license_id = $license->id;
+                        $device->activated_at = $now;
+                        $device->status = 'active';
+                    }
                 } else {
                     $device = new PosKueLicenseDevice();
 
@@ -150,6 +167,7 @@ class PosKueLicenseService
                     $device->activated_at = $now;
                     $device->status = 'active';
                 }
+
 
                 $device->fill([
                     'device_name' => $data['device_name'] ?? null,
