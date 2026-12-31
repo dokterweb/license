@@ -437,14 +437,29 @@ function copyLicenseKey() {
                                 <th>IP Address</th>
                             </tr>
                         </thead>
+
                         <tbody>
-                            @forelse($license->logs as $log)
+                            @forelse($logs as $log)
                                 <tr>
-                                    <td>{{ $log->created_at->format('d/m/Y H:i') }}</td>
-                                    <td>{{ ucfirst($log->event) }}</td>
-                                    <td>{{ $log->google_email ?: '-' }}</td>
-                                    <td>{{ $log->description ?: '-' }}</td>
-                                    <td>{{ $log->ip_address ?: '-' }}</td>
+                                    <td>
+                                        {{ $log->created_at->format('d/m/Y H:i') }}
+                                    </td>
+
+                                    <td>
+                                        {{ ucfirst($log->event) }}
+                                    </td>
+
+                                    <td>
+                                        {{ $log->google_email ?: '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ $log->description ?: '-' }}
+                                    </td>
+
+                                    <td>
+                                        {{ $log->ip_address ?: '-' }}
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
@@ -456,6 +471,24 @@ function copyLicenseKey() {
                         </tbody>
                     </table>
                 </div>
+
+                {{-- Informasi pagination --}}
+                @if($logs->total() > 0)
+                    <div class="d-flex flex-column flex-md-row
+                                justify-content-between align-items-center mt-3">
+
+                        <div class="text-muted small mb-2 mb-md-0">
+                            Menampilkan {{ $logs->firstItem() }}
+                            sampai {{ $logs->lastItem() }}
+                            dari {{ $logs->total() }} aktivitas
+                        </div>
+
+                        <div>
+                            {{ $logs->links() }}
+                        </div>
+
+                    </div>
+                @endif
             </div>
         </div>
     </div>

@@ -130,15 +130,11 @@ class LicenseController extends Controller
         ));
     }
 
-
     public function show(License $license)
     {
         $license->load([
             'product',
             'activation',
-            'logs' => function ($query) {
-                $query->latest();
-            },
             'posKueDevices' => function ($query) {
                 $query->latest('activated_at');
             },
@@ -147,9 +143,16 @@ class LicenseController extends Controller
             },
         ]);
 
-        return view('admin.licenses.show', compact('license'));
-    }
+        // Riwayat aktivitas menggunakan pagination.
+        $logs = $license->logs()
+            ->latest()
+            ->paginate(15);
 
+        return view('admin.licenses.show', compact(
+            'license',
+            'logs'
+        ));
+    }
 
     public function suspend(License $license)
     {

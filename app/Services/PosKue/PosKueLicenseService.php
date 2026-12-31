@@ -108,12 +108,13 @@ class PosKueLicenseService
                     );
                 }
 
-                // Perangkat pada lisensi yang sama harus aktif.
-                // Status replaced dan revoked tidak boleh aktivasi ulang.
+                // Pada lisensi yang sama, perangkat active boleh aktivasi ulang.
+                // Perangkat released boleh diaktifkan kembali.
+                // Status replaced dan revoked tetap tidak boleh aktivasi ulang.
                 if (
                     $existingDevice &&
                     (int) $existingDevice->license_id === (int) $license->id &&
-                    $existingDevice->status !== 'active'
+                    !in_array($existingDevice->status, ['active', 'released'], true)
                 ) {
                     return $this->error(
                         403,
@@ -150,11 +151,9 @@ class PosKueLicenseService
                 if ($existingDevice) {
                     $device = $existingDevice;
 
-                    // Jika sudah released, pindahkan ke lisensi baru.
-                    if (
-                        (int) $device->license_id !== (int) $license->id &&
-                        $device->status === 'released'
-                    ) {
+                    // Perangkat released dapat diaktifkan kembali,
+                    // baik pada lisensi yang sama maupun lisensi lain.
+                    if ($device->status === 'released') {
                         $device->license_id = $license->id;
                         $device->activated_at = $now;
                         $device->status = 'active';
